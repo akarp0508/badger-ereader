@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.13)
 
-# Needs PICO_SDK_PATH (set globally on nixDesktop).
+# Needs the PICO_SDK_PATH environment variable on the first run.
 set(PICO_BOARD pimoroni_badger2040)
 set(PICO_SDK_PATH $ENV{PICO_SDK_PATH} CACHE PATH "Pico SDK")  # remembered for re-runs
 include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
@@ -12,6 +12,9 @@ pico_sdk_init()
 
 add_executable(main
     main.cpp
+    font.cpp
+    page.cpp
+    storage.cpp
     vendor/pimoroni/drivers/uc8151_legacy/uc8151_legacy.cpp
 )
 target_include_directories(main PRIVATE . vendor/pimoroni)

@@ -1,6 +1,6 @@
 #pragma once
 
-// Test text in ISO-8859-2 (Pan Tadeusz, public domain):
+// Test text in ISO-8859-2 (Pan Tadeusz, public domain). Data: include it from one .cpp file only.
 // Litwo! Ojczyzno moja! ty jesteś jak zdrowie. Ile cię trzeba cenić, ten tylko się dowie, kto cię stracił. Dziś piękność twą w całej ozdobie widzę i opisuję, bo tęsknię po tobie.
 // Panno Święta, co jasnej bronisz Częstochowy i w Ostrej świecisz Bramie! Ty, co gród zamkowy nowogródzki ochraniasz z jego wiernym ludem! Jak mnie dziecko do zdrowia powróciłaś cudem.
 static const char sample_text[] =
