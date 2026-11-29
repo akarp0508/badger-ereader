@@ -1,14 +1,21 @@
 """Convert EPUB, PDF or plain text into a clean text file for the Badger.
 
-Usage: convert.py book.epub|book.pdf|book.txt [-o out] [--format ascii|latin2]
+Usage: convert.py book.epub|book.pdf|book.txt [-o out] [--format latin2|ascii] [--load]
 
-Output is one paragraph per line. ascii (default) is pure ASCII; latin2 is
-ISO-8859-2 bytes that keep Polish letters (A-ogonek=161, a-ogonek=177).
+Output is one paragraph per line. latin2 (default) is ISO-8859-2 bytes that
+keep Polish letters (A-ogonek=161, a-ogonek=177); ascii transliterates them.
+
+--load also writes the book to the board: hold BOOTSEL while plugging it in
+first. Needs picotool.
 """
 import argparse
 import re
+import struct
+import subprocess
 import sys
+import tempfile
 import unicodedata
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -123,7 +130,8 @@ READERS = {'.epub': epub_paragraphs, '.pdf': pdf_paragraphs,
            '.txt': text_paragraphs, '.md': text_paragraphs}
 
 
-def convert(src, dst, fmt='ascii'):
+def convert(src, dst, fmt='latin2'):
+    """Convert src, write it to dst and return the bytes written."""
     src, dst = Path(src), Path(dst)
     reader = READERS.get(src.suffix.lower())
     if reader is None:
@@ -138,20 +146,47 @@ def convert(src, dst, fmt='ascii'):
     if bad:
         print(f'warning: {bad} unmapped glyphs "(cid:N)": the PDF has a broken font '
               'encoding, try another copy or an EPUB', file=sys.stderr)
-    if fmt == 'latin2':
-        dst.write_bytes(text.encode('iso-8859-2', errors='replace'))
-    else:
-        dst.write_text(text, encoding='ascii')
+    data = text.replace('\0', '').encode('iso-8859-2' if fmt == 'latin2' else 'ascii', errors='replace')
+    dst.write_bytes(data)
     print(f'{src} -> {dst}: {len(out)} paragraphs, {len(text)} chars ({fmt})')
+    return data
+
+
+# Where the firmware looks for the book; must match firmware/flash_layout.h.
+FLASH_START = 0x10000000  # flash as the RP2040 addresses it
+BOOK_ADDRESS = FLASH_START + 256 * 1024
+BOOK_MAX_SIZE = 2 * 1024 * 1024 - 9 * 4096 - 256 * 1024
+
+
+def book_image(data):
+    """The book as the firmware reads it (see firmware/book.cpp):
+    "BOOK", length, CRC-32 of the text (both little-endian), the text, '\\0'."""
+    return struct.pack('<4sII', b'BOOK', len(data), zlib.crc32(data)) + data + b'\0'
+
+
+def load(data):
+    """Write the book to a board in BOOTSEL mode, then restart it."""
+    image = book_image(data)
+    if len(image) > BOOK_MAX_SIZE:
+        sys.exit(f'Book is {len(image)} bytes, the board holds at most {BOOK_MAX_SIZE}')
+    with tempfile.NamedTemporaryFile(suffix='.bin') as f:
+        f.write(image)
+        f.flush()
+        subprocess.run(['picotool', 'load', '--verify', f.name,
+                        '-t', 'bin', '-o', hex(BOOK_ADDRESS)], check=True)
+    subprocess.run(['picotool', 'reboot'], check=True)
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('input')
-    p.add_argument('-o', '--output', help='default: <input stem>.txt (ascii) or .bin (latin2)')
-    p.add_argument('-f', '--format', choices=['ascii', 'latin2'], default='ascii')
+    p.add_argument('-o', '--output', help='default: <input stem>.bin (latin2) or .txt (ascii)')
+    p.add_argument('-f', '--format', choices=['latin2', 'ascii'], default='latin2')
+    p.add_argument('--load', action='store_true', help='also write the book to the board (BOOTSEL mode)')
     a = p.parse_args()
     default = Path(a.input).with_suffix('.bin' if a.format == 'latin2' else '.txt')
     if default == Path(a.input):
         default = default.with_name(default.stem + '.out' + default.suffix)
-    convert(a.input, a.output or default, a.format)
+    data = convert(a.input, a.output or default, a.format)
+    if a.load:
+        load(data)

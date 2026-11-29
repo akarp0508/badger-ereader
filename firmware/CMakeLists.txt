@@ -12,6 +12,7 @@ pico_sdk_init()
 
 add_executable(main
     main.cpp
+    book.cpp
     font.cpp
     page.cpp
     storage.cpp

@@ -1,28 +1,22 @@
 #include "storage.h"
 #include <cstring>
-#include "hardware/flash.h"
 #include "hardware/sync.h"
+#include "flash_layout.h"
 
-// The last sectors of the 2 MB flash (the program sits at the start):
-//   page table  8 sectors  start byte of page i at word i (page 0 starts at 0)
-//   state log   1 sector   current page number, appended on every change
+// Two areas at the end of flash (see flash_layout.h):
+//   page table  start byte of page i at word i; word 0 holds the book id
+//               instead, since page 0 always starts at byte 0
+//   state log   current page number, appended on every change
 //
 // Flash can only turn bits from 1 to 0, and erasing (back to all 1s) works on
 // whole 4 KB sectors and wears them out. So both areas only ever write into
 // erased (0xFFFFFFFF) words, and the state log is erased only once it is full.
 
-constexpr uint32_t STATE_LOG = PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE;
-constexpr uint32_t PAGE_TABLE = STATE_LOG - 8 * FLASH_SECTOR_SIZE;
 constexpr uint32_t PAGE_TABLE_SIZE = 8 * FLASH_SECTOR_SIZE / 4;  // pages
 constexpr uint32_t STATE_LOG_SIZE = FLASH_SECTOR_SIZE / 4;       // entries
 
-// Word 0 of the page table is free (page 0 always starts at byte 0), so it holds
-// a mark saying the data is ours.
-constexpr uint32_t FORMAT_MARK = 0x52454144;  // "READ"
-
-// Flash is also readable as normal memory at XIP_BASE.
 static const uint32_t *flash_words(uint32_t offset) {
-    return reinterpret_cast<const uint32_t *>(XIP_BASE + offset);
+    return reinterpret_cast<const uint32_t *>(flash_bytes(offset));
 }
 
 // Writes one word into an erased spot. Flash is programmed in 256-byte pages;
@@ -52,13 +46,14 @@ static int newest_state_entry() {
     return newest;
 }
 
-void check_storage_format() {
-    if (flash_words(PAGE_TABLE)[0] == FORMAT_MARK) return;
+void open_book(uint32_t book_id) {
+    if (flash_words(PAGE_TABLE)[0] == book_id) return;
 
-    // Not ours: wipe both areas, so reading starts from page 0.
+    // A different book (or the old firmware's data): wipe both areas, so
+    // reading starts from page 0.
     for (uint32_t sector = PAGE_TABLE; sector <= STATE_LOG; sector += FLASH_SECTOR_SIZE)
         flash_erase_sector(sector);
-    flash_write_word(PAGE_TABLE, FORMAT_MARK);
+    flash_write_word(PAGE_TABLE, book_id);
 }
 
 uint32_t page_start(uint32_t page) {

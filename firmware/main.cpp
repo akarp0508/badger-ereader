@@ -2,8 +2,8 @@
 #include "hardware/watchdog.h"
 #include "drivers/uc8151_legacy/uc8151_legacy.hpp"
 #include "fonts/terminus16.h"
+#include "book.h"
 #include "page.h"
-#include "sample_text.h"
 #include "storage.h"
 
 // Badger 2040 pins
@@ -13,6 +13,10 @@ constexpr uint BUTTON_A = 12, BUTTON_B = 13, BUTTON_C = 14, BUTTON_UP = 15, BUTT
 
 constexpr int WIDTH = 296, HEIGHT = 128;
 static uint8_t framebuffer[WIDTH * HEIGHT / 8];  // 1 = black; static, so starts white
+
+const char NO_BOOK_MESSAGE[] =
+    "No book loaded.\n"
+    "Hold BOOTSEL, plug in USB and run: convert.py book.epub --load";
 
 // Buttons power the board on and are still held when we get here.
 bool pressed(uint pin) {
@@ -36,30 +40,41 @@ void restart_on_next_press() {
     watchdog_reboot(0, 0, 0);
 }
 
+// A or B: next page, C: previous page. Any other wake just redraws.
+void show_page(pimoroni::UC8151_Legacy &display, const Book &book, bool next, bool previous) {
+    open_book(book.id);
+    uint32_t page = load_current_page();
+    if (next) {
+        uint32_t start = page_start(page + 1);
+        if (start != EMPTY && start < book.length) page++;
+    } else if (previous && page > 0) {
+        page--;
+    }
+
+    uint32_t next_page_start = draw_page(display, terminus16, book.text, page_start(page));
+    save_page_start(page + 1, next_page_start);
+    save_current_page(page);
+}
+
 int main() {
     // The regulator only stays on while a button is held, until we latch it.
     gpio_init(ENABLE_3V3);
     gpio_set_dir(ENABLE_3V3, GPIO_OUT);
     gpio_put(ENABLE_3V3, true);
 
-    // A or B: next page, C: previous page. Any other wake just redraws.
-    check_storage_format();
-    uint32_t page = load_current_page();
-    if (pressed(BUTTON_A) || pressed(BUTTON_B)) {
-        uint32_t next = page_start(page + 1);
-        if (next != EMPTY && sample_text[next] != '\0') page++;
-    } else if (pressed(BUTTON_C) && page > 0) {
-        page--;
-    }
+    bool next = pressed(BUTTON_A) || pressed(BUTTON_B);
+    bool previous = pressed(BUTTON_C);
 
     pimoroni::UC8151_Legacy display(WIDTH, HEIGHT, framebuffer, spi0, CS, DC, CLK, MOSI, BUSY, RESET);
     display.init();
     display.update_speed(2);  // fast refresh for page turns, as before
 
-    uint32_t next_page = draw_page(display, terminus16, sample_text, page_start(page));
-    save_page_start(page + 1, next_page);
-    save_current_page(page);
-
+    Book book;
+    if (find_book(book)) {
+        show_page(display, book, next, previous);
+    } else {
+        draw_page(display, terminus16, NO_BOOK_MESSAGE, 0);
+    }
     display.update(true);  // blocks until the panel has refreshed
 
     // E-ink keeps the image without power.
