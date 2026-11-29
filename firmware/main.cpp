@@ -50,6 +50,18 @@ bool any_button_pressed() {
     while (true) {}  // the reboot happens a moment later
 }
 
+// Unlocking takes DOWN and then UP within this time, so a pocket can't do it.
+constexpr int UNLOCK_WINDOW_MS = 1000;
+
+bool up_pressed_within(int ms) {
+    absolute_time_t deadline = make_timeout_time_ms(ms);
+    while (!time_reached(deadline)) {
+        if (pressed(BUTTON_UP)) return true;
+        sleep_ms(10);
+    }
+    return false;
+}
+
 // Moves one page forward or back, within the book.
 void turn_page(ReaderState &state, const Book &book, bool next, bool previous) {
     if (next) {
@@ -69,6 +81,11 @@ void draw_reading_screen(pimoroni::UC8151_Legacy &display, const Book &book, uin
 void draw_lock_screen(pimoroni::UC8151_Legacy &display, const Book &book, uint32_t page) {
     draw_status_bar(display, (float)page_start(page) / book.length);
     draw_lock_icon(display, WIDTH / 2, (10 + HEIGHT) / 2);  // centred below the status bar
+
+    // Unlock order, next to the buttons on the right edge: 1 = DOWN, 2 = UP.
+    const int x = WIDTH - 10;
+    draw_text(display, terminus16, "2", 1, x, 35);   // beside UP
+    draw_text(display, terminus16, "1", 1, x, 110);  // beside DOWN
 }
 
 int main() {
@@ -78,20 +95,26 @@ int main() {
     gpio_put(ENABLE_3V3, true);
     battery_prepare();
 
-    // A or B: next page, C: previous page, DOWN: lock / unlock.
+    // A or B: next page, C: previous page, DOWN: lock (unlock: DOWN, then UP).
     bool next = pressed(BUTTON_A) || pressed(BUTTON_B);
     bool previous = pressed(BUTTON_C);
-    bool toggle_lock = pressed(BUTTON_DOWN);
+    bool down = pressed(BUTTON_DOWN);
 
     Book book;
     bool have_book = find_book(book);
     if (have_book) open_book(book.id);
     ReaderState state = load_state();
 
-    if (have_book && toggle_lock) {
-        state.locked = !state.locked;
+    // While locked, anything but the full unlock sequence powers straight off
+    // again: the lock screen stays and nothing is refreshed.
+    bool toggle_lock = false;
+    if (have_book && !state.locked && down) {
+        toggle_lock = true;
+        state.locked = true;
     } else if (have_book && state.locked) {
-        power_off();  // locked: other buttons do nothing, not even a refresh
+        if (!down || !up_pressed_within(UNLOCK_WINDOW_MS)) power_off();
+        toggle_lock = true;
+        state.locked = false;
     }
 
     pimoroni::UC8151_Legacy display(WIDTH, HEIGHT, framebuffer, spi0,
