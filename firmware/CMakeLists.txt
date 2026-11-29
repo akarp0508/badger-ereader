@@ -13,12 +13,14 @@ pico_sdk_init()
 add_executable(main
     main.cpp
     book.cpp
+    battery.cpp
+    status.cpp
     font.cpp
     page.cpp
     storage.cpp
     vendor/pimoroni/drivers/uc8151_legacy/uc8151_legacy.cpp
 )
 target_include_directories(main PRIVATE . vendor/pimoroni)
-target_link_libraries(main pico_stdlib hardware_spi hardware_flash hardware_watchdog)
+target_link_libraries(main pico_stdlib hardware_spi hardware_flash hardware_watchdog hardware_adc)
 
 pico_add_extra_outputs(main)
