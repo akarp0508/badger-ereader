@@ -5,3 +5,4 @@ converter/.venv/
 *.FCBak
 __pycache__/
 model/stls/
+converter/books/
