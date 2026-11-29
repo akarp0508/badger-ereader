@@ -26,7 +26,7 @@ E-reader built around a Pimoroni Badger 2040 (RP2040, 296x128 e-ink). Early stag
 
 ## Fonts
 
-`fonts/gen_font.py font.ttf SIZE NAME -o ../firmware/fonts/NAME.h` renders Latin-2 glyphs to 1 bit; `--preview "text"` prints them in the terminal; `--spacing N` makes a monospaced font proportional. Needs Pillow, whose pip wheel doesn't load on NixOS: run it in `nix-shell -p 'python3.withPackages(p:[p.pillow])'`. Smoothly scaled outline fonts look poor at this resolution; use fonts designed as bitmaps. The current font is Terminus 16 px with `--spacing 1` (OFL, licence in `fonts/src/`). Generated headers are committed so the firmware builds without Python. `fonts/TTF2BMH/` is an old untracked third-party clone (GPL-3.0) that is no longer used.
+`fonts/gen_font.py font.ttf SIZE NAME -o ../firmware/fonts/NAME.h` renders Latin-2 glyphs to 1 bit; `--preview "text"` prints them in the terminal; `--spacing N` makes a monospaced font proportional. Needs Pillow, whose pip wheel doesn't load on NixOS: run it in `nix-shell -p 'python3.withPackages(p:[p.pillow])'`. Smoothly scaled outline fonts look poor at this resolution; use fonts designed as bitmaps. The current font is Terminus 16 px with `--spacing 1` (OFL, licence in `fonts/src/`). Generated headers are committed so the firmware builds without Python.
 
 ## Git
 
