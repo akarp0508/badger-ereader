@@ -1,0 +1,6 @@
+firmware/build/
+firmware/cmake-build-debug/
+firmware/.idea/
+converter/.venv/
+*.FCBak
+__pycache__/
