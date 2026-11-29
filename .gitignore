@@ -4,3 +4,4 @@ firmware/.idea/
 converter/.venv/
 *.FCBak
 __pycache__/
+model/stls/
