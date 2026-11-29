@@ -6,3 +6,4 @@ converter/.venv/
 __pycache__/
 model/stls/
 converter/books/
+.cache/
