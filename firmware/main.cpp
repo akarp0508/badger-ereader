@@ -72,14 +72,14 @@ void turn_page(ReaderState &state, const Book &book, bool next, bool previous) {
     }
 }
 
-void draw_reading_screen(pimoroni::UC8151_Legacy &display, const Book &book, uint32_t page) {
-    draw_status_bar(display, (float)page_start(page) / book.length);
-    uint32_t next_page_start = draw_page(display, terminus16, book.text, page_start(page));
-    save_page_start(page + 1, next_page_start);
+void draw_reading_screen(pimoroni::UC8151_Legacy &display, const Book &book, const ReaderState &state) {
+    draw_status_bar(display, (float)page_start(state.page) / book.length, state.battery);
+    uint32_t next_page_start = draw_page(display, terminus16, book.text, page_start(state.page));
+    save_page_start(state.page + 1, next_page_start);
 }
 
-void draw_lock_screen(pimoroni::UC8151_Legacy &display, const Book &book, uint32_t page) {
-    draw_status_bar(display, (float)page_start(page) / book.length);
+void draw_lock_screen(pimoroni::UC8151_Legacy &display, const Book &book, const ReaderState &state) {
+    draw_status_bar(display, (float)page_start(state.page) / book.length, state.battery);
     draw_lock_icon(display, WIDTH / 2, (10 + HEIGHT) / 2);  // centred below the status bar
 
     // Unlock order, next to the buttons on the right edge: 1 = DOWN, 2 = UP.
@@ -117,6 +117,13 @@ int main() {
         state.locked = false;
     }
 
+    // Measuring the battery makes the wake ~0.2 s longer, so it only happens
+    // on lock / unlock (or when no value is saved yet); page turns show the
+    // saved value. On USB the reading would be the USB voltage: keep the old one.
+    if (have_book && (toggle_lock || state.battery < 0) && !on_usb()) {
+        state.battery = battery_percent();
+    }
+
     pimoroni::UC8151_Legacy display(WIDTH, HEIGHT, framebuffer, spi0,
                                     BADGER2040_INKY_CSN_PIN, BADGER2040_INKY_DC_PIN,
                                     BADGER2040_INKY_SCK_PIN, BADGER2040_INKY_MOSI_PIN,
@@ -125,13 +132,13 @@ int main() {
     display.update_speed(toggle_lock ? REFRESH_MEDIUM : REFRESH_FAST);
 
     if (!have_book) {
-        draw_status_bar(display, 0);
+        draw_status_bar(display, 0, -1);
         draw_page(display, terminus16, NO_BOOK_MESSAGE, 0);
     } else if (state.locked) {
-        draw_lock_screen(display, book, state.page);
+        draw_lock_screen(display, book, state);
     } else {
         turn_page(state, book, next, previous);
-        draw_reading_screen(display, book, state.page);
+        draw_reading_screen(display, book, state);
     }
     if (have_book) save_state(state);
 

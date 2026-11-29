@@ -32,15 +32,15 @@ static void draw_text_right(pimoroni::UC8151_Legacy &display, const char *text, 
     draw_text(display, spleen8, text, len, x - text_width(spleen8, text, len), spleen8.ascent);
 }
 
-void draw_status_bar(pimoroni::UC8151_Legacy &display, float progress) {
+void draw_status_bar(pimoroni::UC8151_Legacy &display, float progress, int percent) {
     draw_gauge(display, 0, PROGRESS_WIDTH, progress);
 
     if (on_usb()) {
         draw_text_right(display, "USB", RIGHT_EDGE);
         return;
     }
+    if (percent < 0) return;  // never measured
 
-    int percent = battery_percent();
     draw_gauge(display, BATTERY_X, BATTERY_WIDTH, percent / 100.0f);
     fill_rect(display, BATTERY_X + BATTERY_WIDTH, 2, 1, 3);  // the battery's tip
 

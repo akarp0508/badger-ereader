@@ -67,25 +67,43 @@ void save_page_start(uint32_t page, uint32_t start) {
         flash_write_word(PAGE_TABLE + page * 4, start);
 }
 
-// A state log entry is the page number, with the top bit set when locked.
-// (Pages never get anywhere near that big.)
+// A state log entry packs the whole ReaderState into one 32-bit word:
+//   bits  0-23  page
+//   bits 24-30  battery percent + 1 (0 = not measured, so entries written
+//               before the battery was stored read as "not measured")
+//   bit  31     locked
+constexpr uint32_t PAGE_MASK = 0x00FFFFFF;
+constexpr int BATTERY_SHIFT = 24;
+constexpr uint32_t BATTERY_MASK = 0x7F;
 constexpr uint32_t LOCKED_BIT = 1u << 31;
+
+static ReaderState unpack(uint32_t entry) {
+    ReaderState state;
+    state.page = entry & PAGE_MASK;
+    state.battery = (int)((entry >> BATTERY_SHIFT) & BATTERY_MASK) - 1;
+    state.locked = (entry & LOCKED_BIT) != 0;
+    return state;
+}
+
+static uint32_t pack(ReaderState state) {
+    return (state.page & PAGE_MASK) |
+           ((uint32_t)(state.battery + 1) << BATTERY_SHIFT) |
+           (state.locked ? LOCKED_BIT : 0);
+}
 
 ReaderState load_state() {
     int newest = newest_state_entry();
-    if (newest < 0) return {0, false};
-    uint32_t entry = flash_words(STATE_LOG)[newest];
-    return {entry & ~LOCKED_BIT, (entry & LOCKED_BIT) != 0};
+    if (newest < 0) return unpack(0);
+    return unpack(flash_words(STATE_LOG)[newest]);
 }
 
 void save_state(ReaderState state) {
-    ReaderState saved = load_state();
-    if (state.page == saved.page && state.locked == saved.locked) return;  // spare the flash
+    if (pack(state) == pack(load_state())) return;  // unchanged: spare the flash
 
     int next = newest_state_entry() + 1;
     if (next == (int)STATE_LOG_SIZE) {  // log full: start over
         flash_erase_sector(STATE_LOG);
         next = 0;
     }
-    flash_write_word(STATE_LOG + next * 4, state.page | (state.locked ? LOCKED_BIT : 0));
+    flash_write_word(STATE_LOG + next * 4, pack(state));
 }

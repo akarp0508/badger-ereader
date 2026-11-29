@@ -40,11 +40,13 @@ static absolute_time_t ready_time;
 void battery_prepare() {
     // At power-on every pin has its pull-down on, which drains the capacitor
     // behind the battery divider. Switching the pin to analog removes it, but
-    // the high-value divider then needs ~200 ms to charge the capacitor back up.
+    // the high-value divider then has to charge the capacitor back up.
+    // Measured on the board: time constant ~50 ms; 200 ms still reads 0.09 V
+    // low, 500 ms is within 0.002 V of the final value.
     adc_init();
     adc_gpio_init(BADGER2040_BAT_SENSE_PIN);
     adc_gpio_init(BADGER2040_1V2_REF_PIN);
-    ready_time = make_timeout_time_ms(200);
+    ready_time = make_timeout_time_ms(500);
 }
 
 static float battery_volts() {

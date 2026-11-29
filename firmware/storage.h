@@ -17,8 +17,9 @@ void save_page_start(uint32_t page, uint32_t start);
 struct ReaderState {
     uint32_t page;  // the page the reader is on
     bool locked;    // lock screen shown, page buttons ignored
+    int battery;    // last measured battery percent, -1 if never measured
 };
 
-// The saved state (page 0, unlocked when nothing is saved yet).
+// The saved state (page 0, unlocked, battery not measured when nothing is saved yet).
 ReaderState load_state();
 void save_state(ReaderState state);

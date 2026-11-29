@@ -1,6 +1,6 @@
 #pragma once
 
-// Call first thing at boot: the battery can only be measured ~200 ms later.
+// Call first thing at boot: the battery can only be measured ~500 ms later.
 void battery_prepare();
 
 // True when powered over USB; the battery can't be measured then.
