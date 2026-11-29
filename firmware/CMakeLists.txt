@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.13)
 
 # Needs PICO_SDK_PATH (set globally on nixDesktop).
 set(PICO_BOARD pimoroni_badger2040)
-include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+set(PICO_SDK_PATH $ENV{PICO_SDK_PATH} CACHE PATH "Pico SDK")  # remembered for re-runs
+include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 
 project(ereader C CXX ASM)
 set(CMAKE_CXX_STANDARD 17)
@@ -14,6 +15,6 @@ add_executable(main
     vendor/pimoroni/drivers/uc8151_legacy/uc8151_legacy.cpp
 )
 target_include_directories(main PRIVATE . vendor/pimoroni)
-target_link_libraries(main pico_stdlib hardware_spi)
+target_link_libraries(main pico_stdlib hardware_spi hardware_flash hardware_watchdog)
 
 pico_add_extra_outputs(main)
