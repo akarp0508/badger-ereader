@@ -154,8 +154,8 @@ def convert(src, dst, fmt='latin2'):
 
 # Where the firmware looks for the book; must match firmware/flash_layout.h.
 FLASH_START = 0x10000000  # flash as the RP2040 addresses it
-BOOK_ADDRESS = FLASH_START + 256 * 1024
-BOOK_MAX_SIZE = 2 * 1024 * 1024 - 9 * 4096 - 256 * 1024
+BOOK_ADDRESS = FLASH_START + 64 * 1024
+BOOK_MAX_SIZE = 2 * 1024 * 1024 - 9 * 4096 - 64 * 1024
 
 
 def book_image(data):

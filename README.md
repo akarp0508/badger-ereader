@@ -66,7 +66,7 @@ restarts it on page 1. Without `--load` it only writes the converted file.
 
 On every button press the board powers up, reads the saved page from flash,
 draws the next page with its own word wrapping, refreshes the e-ink and cuts
-its power again. The book (up to ~1.75 MB of text) sits in flash after the
+its power again. The book (up to ~1.9 MB of text) sits in flash after the
 program; the position, a table of page starts and the lock state sit in the
 last flash sectors, written so as to wear the flash as little as possible.
 `firmware/flash_layout.h` has the map.

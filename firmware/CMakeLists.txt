@@ -24,4 +24,7 @@ add_executable(main
 target_include_directories(main PRIVATE . vendor/pimoroni)
 target_link_libraries(main pico_stdlib hardware_spi hardware_flash hardware_watchdog hardware_adc)
 
+# Fails the build if the program grows into the book area (see flash_check.ld).
+target_link_options(main PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/flash_check.ld)
+
 pico_add_extra_outputs(main)
