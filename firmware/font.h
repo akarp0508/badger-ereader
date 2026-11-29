@@ -19,16 +19,16 @@ struct Font {
     Glyph glyphs[256];
 };
 
-inline int text_width(const Font &font, const char *text) {
+inline int text_width(const Font &font, const char *text, int len) {
     int w = 0;
-    for (; *text; text++) w += font.glyphs[(uint8_t)*text].advance;
+    for (int i = 0; i < len; i++) w += font.glyphs[(uint8_t)text[i]].advance;
     return w;
 }
 
-// Draws black text with the baseline at y; returns the x after the text.
-inline int draw_text(pimoroni::UC8151_Legacy &display, const Font &font, const char *text, int x, int y) {
-    for (; *text; text++) {
-        const Glyph &g = font.glyphs[(uint8_t)*text];
+// Draws len bytes of black text with the baseline at y; returns the x after the text.
+inline int draw_text(pimoroni::UC8151_Legacy &display, const Font &font, const char *text, int len, int x, int y) {
+    for (int c = 0; c < len; c++) {
+        const Glyph &g = font.glyphs[(uint8_t)text[c]];
         const uint8_t *bits = font.bitmap + g.offset;
         for (int i = 0; i < g.w * g.h; i++) {
             if (bits[i / 8] & (0x80 >> (i % 8)))
