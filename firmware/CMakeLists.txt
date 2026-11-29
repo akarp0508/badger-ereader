@@ -15,6 +15,7 @@ add_executable(main
     book.cpp
     battery.cpp
     status.cpp
+    icons.cpp
     font.cpp
     page.cpp
     storage.cpp

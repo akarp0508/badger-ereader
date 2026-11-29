@@ -6,7 +6,7 @@
 // Two areas at the end of flash (see flash_layout.h):
 //   page table  start byte of page i at word i; word 0 holds the book id
 //               instead, since page 0 always starts at byte 0
-//   state log   current page number, appended on every change
+//   state log   current page number and lock, appended on every change
 //
 // Flash can only turn bits from 1 to 0, and erasing (back to all 1s) works on
 // whole 4 KB sectors and wears them out. So both areas only ever write into
@@ -67,18 +67,25 @@ void save_page_start(uint32_t page, uint32_t start) {
         flash_write_word(PAGE_TABLE + page * 4, start);
 }
 
-uint32_t load_current_page() {
+// A state log entry is the page number, with the top bit set when locked.
+// (Pages never get anywhere near that big.)
+constexpr uint32_t LOCKED_BIT = 1u << 31;
+
+ReaderState load_state() {
     int newest = newest_state_entry();
-    return newest < 0 ? 0 : flash_words(STATE_LOG)[newest];
+    if (newest < 0) return {0, false};
+    uint32_t entry = flash_words(STATE_LOG)[newest];
+    return {entry & ~LOCKED_BIT, (entry & LOCKED_BIT) != 0};
 }
 
-void save_current_page(uint32_t page) {
-    if (page == load_current_page()) return;  // spare the flash
+void save_state(ReaderState state) {
+    ReaderState saved = load_state();
+    if (state.page == saved.page && state.locked == saved.locked) return;  // spare the flash
 
     int next = newest_state_entry() + 1;
     if (next == (int)STATE_LOG_SIZE) {  // log full: start over
         flash_erase_sector(STATE_LOG);
         next = 0;
     }
-    flash_write_word(STATE_LOG + next * 4, page);
+    flash_write_word(STATE_LOG + next * 4, state.page | (state.locked ? LOCKED_BIT : 0));
 }

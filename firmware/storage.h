@@ -14,6 +14,11 @@ void open_book(uint32_t book_id);
 uint32_t page_start(uint32_t page);
 void save_page_start(uint32_t page, uint32_t start);
 
-// The page the reader is on (0 when nothing is saved yet).
-uint32_t load_current_page();
-void save_current_page(uint32_t page);
+struct ReaderState {
+    uint32_t page;  // the page the reader is on
+    bool locked;    // lock screen shown, page buttons ignored
+};
+
+// The saved state (page 0, unlocked when nothing is saved yet).
+ReaderState load_state();
+void save_state(ReaderState state);
